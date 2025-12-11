@@ -74,6 +74,15 @@ function drawCube(ctx, x, y, tileW, tileH, color) {
   ctx.stroke();
 }
 
+function drawGhostCube(ctx, x, y, tileW, tileH, color) {
+  drawIsoTileTop(ctx, x, y, tileW, tileH);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
 function drawBackground(ctx, canvas) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -151,7 +160,9 @@ function drawCurrentPiece(ctx, state, originX, originY, tileW, tileH) {
 function drawHud(ctx, canvas, state) {
   ctx.save();
   ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = "16px system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  const base = Math.min(canvas.width, canvas.height);
+  const fontSize = Math.max(14, base * 0.022);
+  ctx.font = `${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText(`Score: ${state.score || 0}`, 16, 16);
@@ -193,14 +204,42 @@ function drawGameOverOverlay(ctx, canvas) {
 export function render(ctx, canvas, state) {
   drawBackground(ctx, canvas);
 
-  const base = Math.min(canvas.width, canvas.height);
-  const tileW = base / 16;
-  const tileH = tileW * 0.5;
+  const marginX = canvas.width * 0.1;
+  const marginY = canvas.height * 0.2;
+
+  const availableWidth = canvas.width - marginX * 2;
+  const availableHeight = canvas.height - marginY * 2;
+
+  const maxExtent = BOARD_WIDTH + BOARD_HEIGHT;
+
+  let tileW = (availableWidth * 2) / maxExtent;
+  let tileH = tileW * 0.5;
+
+  const boardPixelHeight = (maxExtent * tileH) / 2;
+
+  if (boardPixelHeight > availableHeight) {
+    tileH = (availableHeight * 2) / maxExtent;
+    tileW = tileH * 2;
+  }
+
+  const maxBoardWidth = (maxExtent * tileW) / 2;
+  const boardPixelHeight2 = (maxExtent * tileH) / 2;
+
   const originX = canvas.width / 2;
-  const originY = canvas.height * 0.2;
+  const originY = (canvas.height - boardPixelHeight2) / 2;
 
   drawBoardFloor(ctx, originX, originY, tileW, tileH);
   drawGrid(ctx, originX, originY, tileW, tileH);
+
+  if (state.ghostPiece && !state.gameOver) {
+    const blocks = getBlocksForPiece(state.ghostPiece);
+    blocks.forEach(({ x: col, y: row }) => {
+      if (row < 0 || row >= BOARD_HEIGHT) return;
+      if (col < 0 || col >= BOARD_WIDTH) return;
+      const iso = gridToIso(col, row, originX, originY, tileW, tileH);
+      drawGhostCube(ctx, iso.x, iso.y, tileW, tileH);
+    });
+  }
 
   drawLockedBlocks(ctx, state, originX, originY, tileW, tileH);
   drawCurrentPiece(ctx, state, originX, originY, tileW, tileH);

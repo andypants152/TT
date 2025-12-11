@@ -23,11 +23,13 @@ const createState = () => ({
   started: false,
   dropTimer: 0,
   gravityInterval: START_GRAVITY,
+  ghostPiece: null,
 });
 
 const resetState = (state) => {
   const fresh = createState();
   Object.assign(state, fresh);
+  state.ghostPiece = null;
 };
 
 const checkCollision = (state, piece) => {
@@ -45,6 +47,20 @@ const checkCollision = (state, piece) => {
 
   return false;
 };
+
+function computeGhostPiece(state) {
+  if (!state.currentPiece) return null;
+
+  const ghost = { ...state.currentPiece };
+
+  while (true) {
+    const next = { ...ghost, y: ghost.y + 1 };
+    if (checkCollision(state, next)) break;
+    ghost.y += 1;
+  }
+
+  return ghost;
+}
 
 const tryMove = (state, dx, dy) => {
   if (state.gameOver || !state.started) return false;
@@ -181,6 +197,12 @@ export function startGame(canvas) {
         handleLockOrMoveDown(state);
         if (state.gameOver) break;
       }
+    }
+
+    if (state.started && !state.gameOver && state.currentPiece) {
+      state.ghostPiece = computeGhostPiece(state);
+    } else {
+      state.ghostPiece = null;
     }
 
     render(ctx, canvas, state);
